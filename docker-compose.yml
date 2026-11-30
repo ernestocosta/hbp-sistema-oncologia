@@ -1,0 +1,106 @@
+name: sistema-oncologia
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: oncologia-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-oncologia}
+      POSTGRES_USER: ${POSTGRES_USER:-oncologia_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+      TZ: ${TZ:-America/Belem}
+      PGTZ: ${TZ:-America/Belem}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    networks:
+      - oncologia-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-oncologia_app} -d ${POSTGRES_DB:-oncologia}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: oncologia-backend
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 8000
+      TZ: ${TZ:-America/Belem}
+      # PostgreSQL interno
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-oncologia}
+      DB_USER: ${POSTGRES_USER:-oncologia_app}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+      # JWT
+      JWT_SECRET: ${JWT_SECRET:?defina no .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      REFRESH_SECRET: ${REFRESH_SECRET:?defina no .env}
+      REFRESH_EXPIRES_IN: ${REFRESH_EXPIRES_IN:-30d}
+      # Provider de autenticação: local | soulmv
+      AUTH_PROVIDER: ${AUTH_PROVIDER:-local}
+      # Oracle DBAMV (SoulMV)
+      ORACLE_MV_HOST: ${ORACLE_MV_HOST:-SEU_SERVIDOR}
+      ORACLE_MV_PORT: ${ORACLE_MV_PORT:-1521}
+      ORACLE_MV_SERVICE: ${ORACLE_MV_SERVICE:-PRD}
+      ORACLE_MV_USER: ${ORACLE_MV_USER:-DBAMV}
+      ORACLE_MV_PASSWORD: ${ORACLE_MV_PASSWORD:?defina no .env}
+      # Admin local (seed)
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@hospital.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?defina no .env}
+      ADMIN_NAME: ${ADMIN_NAME:-Administrador do Sistema}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:87}
+      # Monitoramento ePRO (aba embutida com login único)
+      EPRO_URL: ${EPRO_URL:-}
+      EPRO_SSO_SECRET: ${EPRO_SSO_SECRET:?defina no .env}
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    networks:
+      - oncologia-net
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-/api}
+    container_name: oncologia-frontend
+    restart: always
+    depends_on:
+      - backend
+    environment:
+      TZ: ${TZ:-America/Belem}
+    ports:
+      - "${FRONTEND_PORT:-87}:80"
+    networks:
+      - oncologia-net
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:80/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+networks:
+  oncologia-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local

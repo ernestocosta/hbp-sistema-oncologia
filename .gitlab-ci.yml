@@ -1,0 +1,33 @@
+stages:
+  - deploy
+
+deploy_producao:
+  stage: deploy
+  tags:
+    - hbplab
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  # Runner roda direto no servidor de producao - atualiza o checkout
+  # que ja existe em /opt/apps/sistema-oncologia.
+  variables:
+    GIT_STRATEGY: none
+    COMPOSE_BAKE: "false"
+  script:
+    - cd /opt/apps/sistema-oncologia
+    - 'echo "===== DIAGNOSTICO PRE-DEPLOY ====="'
+    - docker compose ps
+    - docker compose logs --tail 150 backend || true
+    - docker compose logs --tail 80 postgres || true
+    - docker compose logs --tail 80 frontend || true
+    - free -h || true
+    - df -h / || true
+    - git fetch origin main
+    - git reset --hard origin/main
+    - docker compose build backend
+    - docker compose build frontend
+    - docker compose up -d --no-build
+    - 'echo "===== DIAGNOSTICO POS-DEPLOY ====="'
+    - sleep 10
+    - docker compose ps
+    - docker compose logs --tail 80 backend || true
+    - 'curl -sS -m 5 http://localhost:8000/api/health || echo "HEALTHCHECK BACKEND FALHOU"'
