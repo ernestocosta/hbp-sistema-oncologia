@@ -53,8 +53,8 @@ services:
       # Oracle DBAMV (SoulMV)
       ORACLE_MV_HOST: ${ORACLE_MV_HOST:-SEU_SERVIDOR}
       ORACLE_MV_PORT: ${ORACLE_MV_PORT:-1521}
-      ORACLE_MV_SERVICE: ${ORACLE_MV_SERVICE:-PRD}
-      ORACLE_MV_USER: ${ORACLE_MV_USER:-DBAMV}
+      ORACLE_MV_SERVICE: ${ORACLE_MV_SERVICE}
+      ORACLE_MV_USER: ${ORACLE_MV_USER}
       ORACLE_MV_PASSWORD: ${ORACLE_MV_PASSWORD:?defina no .env}
       # Admin local (seed)
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@hospital.local}
